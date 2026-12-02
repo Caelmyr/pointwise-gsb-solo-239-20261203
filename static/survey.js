@@ -466,10 +466,42 @@ function profileChart(item) {
   draw.stroke();
   return canvas;
 }
+function renderAcceptance(summary) {
+  const box = make("div", undefined, "acceptance-verdict " + (summary.accepted ? "accepted" : summary.accepted === false ? "rejected" : "not-evaluated"));
+  const heading = make("h4", summary.evaluated ? (summary.accepted ? "Semantic acceptance · file accepted" : "Semantic acceptance · file rejected") : "Semantic acceptance · not evaluated");
+  box.append(heading);
+  if (summary.evaluated) {
+    const facts = [
+      ["Required adopted corners", (summary.required_corner_labels || []).join(", ") || "—"],
+      ["Corners actually retained", (summary.retained_corner_labels || []).join(", ") || "none"],
+      ["Stitch gauge (mm)", Array.isArray(summary.stitch_gauge_mm) ? summary.stitch_gauge_mm.join("–") : "—"],
+      ["Shortest / longest stitch (mm)", [summary.shortest_stitch_mm, summary.longest_stitch_mm].map(v => valueLabel(v)).join(" / ")],
+      ["Max synchronized deviation (mm)", valueLabel(summary.maximum_deviation_mm) + " / limit " + valueLabel(summary.deviation_limit_mm)],
+      ["Grid / gauge / order violations", [summary.grid_violation_count, summary.gauge_violation_count, summary.order_violation_count].join(" / ")],
+      ["Original support", summary.support_mask_attached ? ("mask attached · unobserved samples " + summary.support_unobserved_samples) : "missing independent support mask"],
+      ["Checks passed / failed / missing evidence", [summary.checks_passed, (summary.checks_failed || []).length, (summary.checks_missing_evidence || []).length].join(" / ")],
+    ];
+    const list = make("dl", undefined, "acceptance-facts");
+    for (const [key, val] of facts) {
+      const dt = make("dt", key);
+      const dd = make("dd", String(val));
+      list.append(dt, dd);
+    }
+    box.append(list);
+    for (const reason of summary.reasons || []) box.append(make("p", "• " + reason, "acceptance-reason"));
+    if (summary.policy) box.append(make("p", summary.policy, "acceptance-policy"));
+  } else if (summary.reason) {
+    box.append(make("p", summary.reason));
+  }
+  return box;
+}
 function reportData(target, report, showDecision = true) {
   const result = [];
   if (report.legend) result.push(make("p",report.legend));
   if (showDecision && report.decision?.reason) result.push(make("p",report.decision.reason));
+  if (report.acceptance && typeof report.acceptance === "object" && !Array.isArray(report.acceptance)) {
+    result.push(renderAcceptance(report.acceptance));
+  }
   if (report.profile) {
     const profile = profileChart(report.profile);
     if (profile) result.push(profile);
@@ -657,7 +689,7 @@ function updateEvidenceLinks() {
   const selected = {layer};
   element("saved-image").src = resURL(id,"view.png") + "?" + settings(selected);
   element("download-plate").href = resURL(id,"plate.png") + "?" + settings(selected);
-  const needleResult = ["running","satin","tatami","underlay","colour-blocks","needle-condition","needle-geometry","hoop","thread-coverage","raised-travel","needle-source","machine-grid","needle-replay","needle-repeat","sewn-repeat"].includes(state.active.operation);
+  const needleResult = ["running","satin","tatami","underlay","colour-blocks","needle-condition","needle-geometry","hoop","thread-coverage","raised-travel","needle-source","machine-grid","machine-resample","needle-replay","needle-repeat","sewn-repeat"].includes(state.active.operation);
   element("download-paper-mesh").hidden = !needleResult;
   element("download-cut-guide").hidden = !needleResult;
   element("download-paper-mesh").href = resURL(id,"needle.stjson");

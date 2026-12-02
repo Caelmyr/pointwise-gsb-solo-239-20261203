@@ -1,0 +1,47 @@
+{
+  "schema": "stitchforge-needle-v1",
+  "width": 160,
+  "height": 100,
+  "mm_per_pixel": 0.1,
+  "synthetic": true,
+  "source_sha256": "b914efaceed8243affb8bd6b4b0f474bfe57b8ba19073e7a927a6fda7a617350",
+  "commands": [
+    {
+      "x_mm": 2.0,
+      "y_mm": 4.0,
+      "command": "jump",
+      "thread": 0
+    },
+    {
+      "x_mm": 3.6,
+      "y_mm": 4.0,
+      "command": "stitch",
+      "thread": 0
+    },
+    {
+      "x_mm": 6.0,
+      "y_mm": 4.0,
+      "command": "stitch",
+      "thread": 0
+    },
+    {
+      "x_mm": 6.5,
+      "y_mm": 4.4,
+      "command": "stitch",
+      "thread": 0
+    },
+    {
+      "x_mm": 8.1,
+      "y_mm": 4.4,
+      "command": "stitch",
+      "thread": 0
+    },
+    {
+      "x_mm": 10.0,
+      "y_mm": 4.4,
+      "command": "stitch",
+      "thread": 0
+    }
+  ],
+  "semantics": "Absolute millimetre needle positions. Jump raises the needle. Stitch sews from the preceding position. Y increases down the source photograph."
+}

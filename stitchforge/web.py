@@ -236,7 +236,7 @@ def create_app(data_root=None):
         from . import stitch_tools, needle_doc, needle
         result = store.find_result(result_id)
         store.verify_result_sources(result)
-        if result.operation not in {'colour-blocks','needle-condition','running','satin','tatami','underlay','needle-geometry','hoop','thread-coverage','raised-travel','needle-source','machine-grid','needle-replay','needle-repeat','sewn-repeat'}:
+        if result.operation not in {'colour-blocks','needle-condition','running','satin','tatami','underlay','needle-geometry','hoop','thread-coverage','raised-travel','needle-source','machine-grid','machine-resample','needle-replay','needle-repeat','sewn-repeat'}:
             raise InputError('Choose a saved needle design before downloading a needle file.')
         capture = store.find_capture(result.captures[0], result.workspace_id)
         frame = store.load_frame(capture)

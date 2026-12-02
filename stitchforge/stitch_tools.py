@@ -157,6 +157,55 @@ def quantize(frame,options):
         'scope':'Direct grid rounding and zero-length stitch removal; no optimized machine-format export.'},planes(frame,result)
 
 
+def machine_resample(frame,options):
+    """Grid-locked, corner-preserving resampling of the already declared path.
+
+    The work card (grid, gauge, deviation allowance and corner promises) is passed
+    in the measurement parameters; no image re-interpretation happens here.  The
+    produced commands are stored in the report so the result's ``needle.stjson``
+    download and the reopened finding are exactly the adopted sequence.
+    """
+    from . import resampling
+    canvas_mm=(frame.shape[1]*frame.metadata.mm_per_pixel,
+               frame.shape[0]*frame.metadata.mm_per_pixel)
+    commission=resampling.commission_from_options(options,frame.metadata.mm_per_pixel,canvas_mm)
+    plan=resampling.plan_adoption(commission)
+    commands=plan['commands']
+    doc=needle_doc.Document(frame.shape[1],frame.shape[0],frame.metadata.mm_per_pixel,commands,
+                            frame.metadata.synthetic,sha256(frame.original).hexdigest() if frame.original else None)
+    verdict=resampling.evaluate_delivery(frame,doc,commission,required_labels=plan['retained_labels'])
+    if not verdict['summary']['accepted']:
+        raise RuntimeError('The planned machine resampling failed its own commission acceptance: '
+                           + '; '.join(verdict['summary']['reasons']))
+    corner_by_index={row['needle_index']:row['label']
+                     for row in verdict['corner_rows'] if row['retained'] and row['needle_index'] is not None}
+    for station in plan['station_rows']:
+        if station['needle_index'] in corner_by_index:
+            label=corner_by_index[station['needle_index']]
+            station['corner_label']=label
+            station['note']=f'Actual needle puncture retaining corner {label} within its tolerance; anchored to the {label} source station.'
+    report={'title':'Machine-grid corner-preserving resampling',
+            'commission':resampling.commission_public(commission),
+            'adoption':plan['adoption'],
+            'statistics':{**needle.command_statistics(commands),
+                          'retained_corner_count':len(plan['retained_labels']),
+                          'dropped_corner_count':len(plan['adoption']['dropped_corners']),
+                          'grid_mm':commission['grid'],
+                          'minimum_stitch_mm':commission['min_stitch'],
+                          'maximum_stitch_mm':commission['max_stitch'],
+                          'maximum_synchronized_deviation_mm':plan['adoption']['maximum_edge_deviation_mm']},
+            'commands':[c.row() for c in commands],
+            'needle_stations':plan['station_rows'],
+            'sewn_edges':plan['edge_rows'],
+            'corner_outcomes':verdict['corner_rows'],
+            'validation_checks':verdict['check_rows'],
+            'acceptance':verdict['summary'],
+            'scope':'Forward machine-grid resampling of the declared original path with explicit corner retention. '
+                    'Coordinates are locked to the declared grid; every sewn span satisfies the stitch gauge and the '
+                    'whole-path deviation allowance against the original polyline and actual support. This is not a vendor encoder.'}
+    return report,planes(frame,doc)
+
+
 def replay(frame,options):
     doc=document(frame,options)
     fraction=value_range(options.get('replay_fraction',.5),'Sewn fraction',0,1)
@@ -172,7 +221,33 @@ def returned(first,second,options):
         raise InputError('Attach a returned .stjson needle document as the second original.')
     actual=needle_doc.decode(second.original)
     report=needle_doc.compare_documents(expected,actual,value_range(options.get('needle_tolerance_mm',.05),'Needle tolerance',0,2))
-    return {'title':'Independent needle-file comparison',**report},planes(first,expected)
+    report={'title':'Independent needle-file comparison',**report}
+    card=options.get('work_card') if isinstance(options.get('work_card'),dict) else (
+        options.get('commission') if isinstance(options.get('commission'),dict) else None)
+    has_commission=card is not None or any(key in options for key in
+        ('source_path_mm','machine_grid_mm','minimum_stitch_mm','maximum_stitch_mm',
+         'max_deviation_mm','corner_promises'))
+    if has_commission:
+        from . import resampling
+        canvas_mm=(first.shape[1]*first.metadata.mm_per_pixel,
+                   first.shape[0]*first.metadata.mm_per_pixel)
+        commission=resampling.commission_from_options(options,first.metadata.mm_per_pixel,canvas_mm)
+        required=options.get('required_corner_labels')
+        if not required and isinstance(options.get('adoption'),dict):
+            required=options['adoption'].get('retained_corners')
+        verdict=resampling.evaluate_delivery(first,actual,commission,required_labels=required)
+        report['acceptance']=verdict['summary']
+        report['acceptance_checks']=verdict['check_rows']
+        report['corner_acceptance']=verdict['corner_rows']
+        report['delivery_edges']=verdict['edge_rows']
+        report['support_audit']=verdict['support']
+    else:
+        report['acceptance']={'evaluated':False,'accepted':None,
+            'reason':'No work-card commission parameters were supplied, so this is the ordinary '
+                     'index-by-index command comparison only. Pass the work card (or source path, '
+                     'grid, stitch gauge, deviation allowance and corner promises) to run the '
+                     'semantic order/gauge/support/corner acceptance of the actual delivered file.'}
+    return report,planes(first,expected)
 
 
 def sewn(first,second,options):

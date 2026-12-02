@@ -167,3 +167,14 @@ a{color:#83412c}
 .table-scroll{background:#fff8eb}
 #other-captures label + label{display:block;margin-top:8px}
 #other-captures select{width:100%}
+.acceptance-verdict{margin:10px 0;padding:11px 13px;border:1px solid var(--line);border-left:4px solid var(--soft);border-radius:6px;background:var(--foam)}
+.acceptance-verdict h4{font-size:14px;margin-bottom:7px;letter-spacing:-.01em}
+.acceptance-verdict.accepted{border-left-color:#2e7d52;background:#e2f1e7}
+.acceptance-verdict.rejected{border-left-color:#b3402f;background:#f8e4df}
+.acceptance-verdict.not-evaluated{border-left-color:#8a7a45;background:#f4eedd}
+.acceptance-facts{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 6px;font-size:12px}
+.acceptance-facts dt{color:var(--soft)}
+.acceptance-facts dd{margin:0;font-weight:600;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+.acceptance-reason{font-size:12px;color:#8a2f22;margin-top:3px}
+.acceptance-policy{font-size:11px;color:var(--soft);margin-top:7px;border-top:1px dashed var(--line);padding-top:6px}
+.native-jump{white-space:nowrap}

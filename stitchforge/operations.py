@@ -120,6 +120,7 @@ TOOLS = OrderedDict([
                            {"delta_limit":.05}, "unusual", "Lab distance")),
     ("colour-variation", Operation("Local colour variability", "Photometry", 1, 1, "polygon", native_check.contextual_colour_spread,
                                   {"averaging":3.5,"limit":5}, "unusual", "Lab chroma")),
+    ('machine-resample', Operation('Machine-grid corner-preserving resampling', "Needle design", 1, 1, "none", stitch_tools.machine_resample, {}, None, "mm")),
 ])
 
 
