@@ -1,0 +1,16 @@
+name: stitchforge-242
+services:
+  workbench:
+    build: .
+    image: stitchforge:242
+    network_mode: bridge
+    init: true
+    ports:
+      - "127.0.0.1:${STITCHFORGE_HOST_PORT:-20642}:8080"
+    environment:
+      STITCHFORGE_DATA: /data
+      OPENBLAS_NUM_THREADS: '1'
+    volumes:
+      - needle-library:/data
+volumes:
+  needle-library:
