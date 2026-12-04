@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import colour, colour_change, cover, contours, stitch_tools, stitch_layers, lineaments, native_check, optical_quality, quality, reflectance, registration, render, scale, texture, transects
+from . import colour, colour_change, cover, contours, stitch_tools, stitch_layers, lineaments, native_check, optical_quality, quality, reflectance, registration, render, restart, scale, texture, transects
 from .store import hash_data, json_text
 from .values import InputError, mapping, record_id, sequence
 
@@ -60,6 +60,8 @@ TOOLS = OrderedDict([
     ('needle-replay', Operation('Ordered needle replay', "Needle design", 1, 1, "none", stitch_tools.replay, {}, None, "mm")),
     ('needle-repeat', Operation('Independent needle-file comparison', "Needle design", 2, 2, "none", stitch_tools.returned, {}, None, "mm")),
     ('sewn-repeat', Operation('Independent sewn footprint comparison', "Needle design", 2, 2, "none", stitch_tools.sewn, {}, None, "mm")),
+    ('needle-restart', Operation('Bobbin restart work order', "Needle design", 5, 5, "none", restart.restart,
+        {'restart_strategy': 'long-splice', 'blue_tolerance': 8}, "path", "mm")),
     ("transect", Operation("Original transmission profile", "Inspection scan", 1, 1, "line", transects.transect,
                           {"spacing_mm": .012, "half_width_mm": .024, "blue_trace_threshold": .02, "min_change": .019}, "edge", "relative cue")),
     ("boundary-compare", Operation("Compare recorded transmission profiles", "Inspection scan", 2, 2, "line", transects.boundary_difference,
@@ -136,7 +138,9 @@ def compute(store, workspace_id, operation, capture_ids, parameters):
     frames = [store.load_frame(handle) for handle in handles]
     options = dict(tool.defaults)
     options.update(mapping(parameters, "Measurement parameters"))
-    if tool.maximum > 2:
+    if operation == 'needle-restart':
+        report, arrays = tool.handler(frames, options)
+    elif tool.maximum > 2:
         report, arrays = tool.handler(frames, options)
     else:
         report, arrays = tool.handler(*frames, options)

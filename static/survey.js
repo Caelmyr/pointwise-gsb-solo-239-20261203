@@ -22,6 +22,7 @@ const labels = {
   footprint_px:"Search footprint (px)", minimum_pixels:"Minimum pixels", reference_area_mm2:"Known area (mm²)",
   magenta_floor:"Copper tone colour cue", cyan_floor:"Cyan contrast", threshold_margin:"Cue ambiguity",
   minimum_clearance_mm:"Minimum image margin (mm)", maximum_blue_trace_cue:"Maximum blue trace cue",
+  restart_strategy:"Restart strategy (short-splice / long-splice)", blue_tolerance:"Backside blue per-channel tolerance",
 };
 const palettes = {
   relief:"linear-gradient(90deg,#1a2632,#315856,#769071,#d2bd83,#fcf0ca)",
@@ -300,6 +301,7 @@ function updateFields() {
     none:"Click a pixel for a RGB reading.",
   };
   element("drawing-instructions").textContent = {
+    "needle-restart": "Select the machine-order .stjson as the active capture, then attach the independent backside photo, controller service log, side gauge and optionally the same-piece front. Handed command numbers are never counted as completed work.",
     "tatami":"Use the original design. Supply source polygon/holes, row spacing and stitch length in Advanced parameters.",
     "folded-pose":"Set fold_degrees or individual hinge_degrees. Positive angles turn a neighboring panel behind the printed side.",
     "shell-view":"Read the original paper texture in an orthographic folded view. The back of the sheet is plain.",
@@ -313,7 +315,23 @@ function updateFields() {
   configureControlPatches(state.current?.measurement.synthetic && examples[operation()]);
   const others = state.captures.filter(item => item.id !== state.current?.id);
   const extra = element("other-captures");
-  if (tool.maximum === 2) {
+  if (operation() === "needle-restart") {
+    const roleLabels = [
+      ["back", "Independent backside original (photo + mask)"],
+      ["service", "Controller pause service log (.json)"],
+      ["gauge", "Channel side gauge photo"],
+      ["front", "Same-piece front original (optional)"],
+    ];
+    extra.replaceChildren(...roleLabels.map(([role, text]) => {
+      const label = make("label", text);
+      const choice = make("select");
+      choice.classList.add("restart-source");
+      choice.dataset.role = role;
+      choice.append(option("", "Choose a capture"), ...others.map(x => option(x.id, x.measurement.name)));
+      label.append(choice);
+      return label;
+    }));
+  } else if (tool.maximum === 2) {
     const choice = make("select");
     choice.id = "secondary";
     choice.append(option("","Choose a capture"), ...others.map(x => option(x.id,x.measurement.name)));
@@ -397,7 +415,11 @@ function inputForMeasurement(save) {
   const tool = op();
   if (!selected) throw new Error("Choose a capture first.");
   const captures = [selected.id];
-  if (tool.maximum === 2 && element("secondary")?.value) captures.push(element("secondary").value);
+  if (operation() === "needle-restart") {
+    const extraIds = [...document.querySelectorAll(".restart-source")].map(item => item.value).filter(Boolean);
+    if (new Set(extraIds).size !== extraIds.length) throw new Error("Each restart original must be a different capture.");
+    captures.push(...extraIds);
+  } else if (tool.maximum === 2 && element("secondary")?.value) captures.push(element("secondary").value);
   if (tool.maximum >= 4) {
     const extra = [...document.querySelectorAll(".additional-exposure")].map(item => item.value);
     if (extra.some(value => !value)) throw new Error("Choose " + tool.maximum + " distinct original exposures.");
@@ -657,7 +679,7 @@ function updateEvidenceLinks() {
   const selected = {layer};
   element("saved-image").src = resURL(id,"view.png") + "?" + settings(selected);
   element("download-plate").href = resURL(id,"plate.png") + "?" + settings(selected);
-  const needleResult = ["running","satin","tatami","underlay","colour-blocks","needle-condition","needle-geometry","hoop","thread-coverage","raised-travel","needle-source","machine-grid","needle-replay","needle-repeat","sewn-repeat"].includes(state.active.operation);
+  const needleResult = ["running","satin","tatami","underlay","colour-blocks","needle-condition","needle-geometry","hoop","thread-coverage","raised-travel","needle-source","machine-grid","needle-replay","needle-restart","needle-repeat","sewn-repeat"].includes(state.active.operation);
   element("download-paper-mesh").hidden = !needleResult;
   element("download-cut-guide").hidden = !needleResult;
   element("download-paper-mesh").href = resURL(id,"needle.stjson");

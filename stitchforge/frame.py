@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, replace
 from io import BytesIO
 from hashlib import sha256
 from pathlib import Path
+import json
 import re
 
 import numpy as np
@@ -125,6 +126,25 @@ def _support(upload, shape):
 
 DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 
+SERVICE_LOG_MARKER = b"controller_commands_observed_0_based"
+SERVICE_LOG_CANVAS = (160, 118)
+
+
+def is_service_log(raw):
+    return isinstance(raw, bytes) and raw.lstrip().startswith(b"{") and SERVICE_LOG_MARKER in raw[:512]
+
+
+def render_service_log(raw):
+    # The receipt is retained as its original bytes; the plane is only a neutral
+    # placeholder so it can live alongside image captures in the ordinary store.
+    try:
+        json.loads(raw)
+    except (ValueError, UnicodeError) as exc:
+        raise InputError("The controller service receipt must be UTF-8 JSON.") from exc
+    width, height = SERVICE_LOG_CANVAS
+    photo = np.tile(np.asarray([238, 232, 222], dtype=np.uint8), (height, width, 1))
+    return photo, np.ones((height, width), dtype=bool)
+
 
 def trusted_media(metadata, claims):
     fields = {name: claims.get(name) for name in (
@@ -156,6 +176,8 @@ def from_upload(photo_file, params, support_upload=None, *, source_name=None, su
         photo = needle_doc.rendered(doc)
         keep = np.ones((doc.height, doc.width), dtype=bool)
         metadata = replace(metadata, mm_per_pixel=doc.scale, synthetic=doc.synthetic)
+    elif is_service_log(photo_data):
+        photo, keep = render_service_log(photo_data)
     else:
         photo, keep = _photo(photo_data)
     if support_data is not None:
